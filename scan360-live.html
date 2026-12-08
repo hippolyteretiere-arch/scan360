@@ -181,7 +181,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1p
  <video id="lv" playsinline muted autoplay></video>
  <canvas id="lc"></canvas>
  <div class="llevel" id="llevel" title="Niveau du téléphone"><b></b><i></i></div>
- <div class="ltop"><button class="lb" id="lcam">Changer de caméra</button><button class="lb" id="lvoice">Voix : oui</button><button class="lb" id="lclose" aria-label="Fermer la caméra">Fermer</button></div>
+ <div class="ltop"><button class="lb" id="lcam">Caméra : avant</button><button class="lb" id="lvoice">Voix : oui</button><button class="lb" id="lclose" aria-label="Fermer la caméra">Fermer</button></div>
  <div class="lbar info" id="lmsg">Préparation…</div>
  <div class="lbot">
   <div class="lseg"><button data-lm="scan" class="on">Scan guidé</button><button data-lm="post">Posture en direct</button></div>
@@ -574,7 +574,7 @@ new ResizeObserver(()=>{for(const v of Object.keys(VN))drawView(v)}).observe($('
 const LVS={on:false,stream:null,facing:'user',mode:'scan',step:0,order:['front','side','back'],voice:true,last:'',lastT:0,prev:null,still:0,cdT:0,cdN:-1,ori:null,ema:{},wl:null,busy:false,done:{},fc:0,mb:null,useA:null,rows:[],pT:0,tPrev:0,cap:false};
 const VNL={front:'face',side:'profil',back:'dos'};
 const PL={post_sh:'Posture : épaules (°)',post_hip:'Posture : bassin (°)',post_head:'Posture : tête (°)',post_shift:'Posture : décalage tronc (cm)',post_kneeD:'Posture : genou droit vers l\'intérieur (cm)',post_kneeG:'Posture : genou gauche vers l\'intérieur (cm)',post_cva:'Posture : angle cranio-vertébral (°)',post_headF:'Posture : tête en avant des épaules (cm)',post_shF:'Posture : épaules / bassin (cm)',post_hipF:'Posture : bassin / chevilles (cm)',post_knee:'Posture : genou en arrière de l\'aplomb (cm)'};
-window.addEventListener('deviceorientation',e=>{if(e.beta!=null)LVS.ori={b:e.beta,g:e.gamma}});
+window.addEventListener('deviceorientation',e=>{if(e.beta==null)return;const o=LVS.ori;LVS.ori=o?{b:o.b+(e.beta-o.b)*.12,g:o.g+(e.gamma-o.g)*.12}:{b:e.beta,g:e.gamma}});
 function lSay(t,cls,force){const e=$('#lmsg');if(e.textContent!==t)e.textContent=t;e.className='lbar '+(cls||'');if(!LVS.voice||!t)return;const now=performance.now();
  if(!force&&((t===LVS.last&&now-LVS.lastT<7000)||now-LVS.lastT<2400))return;LVS.last=t;LVS.lastT=now;
  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
@@ -590,19 +590,21 @@ function lFeat(lm,vw,vh){const p=i=>({x:lm[i].x*vw,y:lm[i].y*vh,v:lm[i].visibili
  const ori=shR<.3?'side':(P[0].v<.5||P[11].x<P[12].x?'back':'front');
  return{P,shM,hpM,anM,top,bot,bh,k,ori,vw,vh,ankV:Math.min(P[27].v,P[28].v)}}
 function lCheck(F,view){const o=LVS.ori,P=F.P;
- if(o){if(Math.abs(o.b-90)>6)return'Redressez le téléphone à la verticale ('+Math.round(Math.abs(o.b-90))+'° d\'écart)';if(Math.abs(o.g)>5)return'Le téléphone penche sur le côté'}
- if(F.ankV<.5||F.bot>F.vh*.985)return'Reculez : les pieds doivent être visibles';
- if(F.top<F.vh*.012)return'Reculez : la tête est coupée';
- const fr=F.bh/F.vh;if(fr>.9)return'Reculez un peu';if(fr<.6)return'Approchez-vous un peu';
- const cx=F.hpM.x/F.vw;if(cx<.38||cx>.62){if(view==='side')return'Recentrez-vous dans l\'image';const right=cx>.62;return'Décalez-vous vers votre '+((right===(view==='front'))?'droite':'gauche')}
- const cy=F.hpM.y/F.vh;if(cy<.4)return'Montez le téléphone à hauteur de hanches';if(cy>.62)return'Baissez le téléphone à hauteur de hanches';
+ if(o){const db=Math.abs(o.b-90);if(db>12)return'Redressez le téléphone à la verticale';if(Math.abs(o.g)>10)return'Le téléphone penche sur le côté'}
+ const footY=Math.max(P[29].y,P[30].y,P[31].y,P[32].y),feetCut=(LVS.mb?LVS.mb.b>.985:false)||footY>F.vh*.99,headCut=F.top<F.vh*.008;
+ if(feetCut&&headCut)return'Reculez : le corps entier doit tenir dans l\'image';
+ if(feetCut)return'Reculez un peu : les pieds sont coupés';
+ if(headCut)return'Reculez un peu : la tête est coupée';
+ if(F.bh/F.vh<.42)return'Approchez-vous un peu';
+ const cx=F.hpM.x/F.vw;if(cx<.3||cx>.7){if(view==='side')return'Recentrez-vous dans l\'image';const right=cx>.7;return'Décalez-vous vers votre '+((right===(view==='front'))?'droite':'gauche')}
+ const cy=F.hpM.y/F.vh;if(cy<.33)return'Montez le téléphone vers vos hanches';if(cy>.67)return'Baissez le téléphone vers vos hanches';
  if(view==='side'&&F.ori!=='side')return'Tournez-vous de profil';
  if(view==='front'&&F.ori!=='front')return'Tournez-vous face au téléphone';
  if(view==='back'&&F.ori!=='back')return'Tournez le dos au téléphone';
  const ang=(s,w)=>Math.abs(Math.atan2(w.x-s.x,w.y-s.y))*180/Math.PI;
- if(view!=='side'){const a1=ang(P[11],P[15]),a2=ang(P[12],P[16]);if(Math.min(a1,a2)<22)return'Écartez les bras du corps';if(Math.max(a1,a2)>55)return'Baissez un peu les bras';
-  const hw=Math.abs(P[23].x-P[24].x),fw=Math.abs(P[27].x-P[28].x);if(fw<.8*hw)return'Écartez les pieds, largeur de hanches';if(fw>2.3*hw)return'Rapprochez un peu les pieds'}
- else{const vs=P[11].v>P[12].v?[11,15]:[12,16];if(ang(P[vs[0]],P[vs[1]])>18)return'Bras le long du corps'}
+ if(view!=='side'){const a1=ang(P[11],P[15]),a2=ang(P[12],P[16]);if(Math.min(a1,a2)<18)return'Écartez les bras du corps';if(Math.max(a1,a2)>62)return'Baissez un peu les bras';
+  const hw=Math.abs(P[23].x-P[24].x),fw=Math.abs(P[27].x-P[28].x);if(fw<.6*hw)return'Écartez les pieds, largeur de hanches';if(fw>2.8*hw)return'Rapprochez un peu les pieds'}
+ else{const vs=P[11].v>P[12].v?[11,15]:[12,16];if(ang(P[vs[0]],P[vs[1]])>25)return'Bras le long du corps'}
  return null}
 const lv3=(v,a,b)=>Math.abs(v)<a?0:Math.abs(v)<b?1:2;
 function sm(id,v){if(v==null||!isFinite(v))return null;const e=LVS.ema[id];LVS.ema[id]=e==null?v:e+(v-e)*.15;return LVS.ema[id]}
@@ -631,7 +633,7 @@ function lPanel(){const now=performance.now();if(now-LVS.pT<250)return;LVS.pT=no
 const CONN=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[28,30],[29,31],[30,32],[27,31],[28,32]];
 function lDraw(F,ok,cdFrac){const v=$('#lv'),c=$('#lc'),W=c.clientWidth,H=c.clientHeight;if(!W)return;if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
  const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#000';x.fillRect(0,0,W,H);const vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;
- const s=Math.min(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2;x.save();if(LVS.facing==='user'){x.translate(W,0);x.scale(-1,1)}x.drawImage(v,ox,oy,vw*s,vh*s);
+ const s=Math.min(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2;x.save();LVS.disp=[ox,oy,s];if(LVS.facing==='user'){x.translate(W,0);x.scale(-1,1)}x.drawImage(v,ox,oy,vw*s,vh*s);
  const T=p=>[ox+p.x*s,oy+p.y*s];
  x.strokeStyle=ok?'#3fd39a':'#ffffffaa';x.lineWidth=3;x.setLineDash([14,10]);const gx=ox+vw*s*.2,gw=vw*s*.6;x.strokeRect(gx,oy+vh*s*.04,gw,vh*s*.92);x.setLineDash([]);
  if(F){const P=F.P;x.lineWidth=3;x.strokeStyle='rgba(255,255,255,.85)';x.beginPath();for(const[a,b]of CONN){if(P[a].v<.4||P[b].v<.4)continue;const A=T(P[a]),B=T(P[b]);x.moveTo(A[0],A[1]);x.lineTo(B[0],B[1])}x.stroke();
@@ -644,7 +646,7 @@ function lDraw(F,ok,cdFrac){const v=$('#lv'),c=$('#lc'),W=c.clientWidth,H=c.clie
   x.setLineDash([])}
  x.restore();
  if(cdFrac!=null){x.strokeStyle='#f2c200';x.lineWidth=10;x.beginPath();x.arc(W/2,H/2,60,-Math.PI/2,-Math.PI/2+cdFrac*Math.PI*2);x.stroke()}
- const o=LVS.ori,lev=$('#llevel i');if(o){lev.style.transform=`translate(${Math.max(-15,Math.min(15,o.g*1.5))}px,${Math.max(-15,Math.min(15,(o.b-90)*1.5))}px)`;lev.style.background=Math.abs(o.b-90)<=6&&Math.abs(o.g)<=5?'#3fd39a':'#ff6a4d'}}
+ const o=LVS.ori,lev=$('#llevel i');if(o){lev.style.transform=`translate(${Math.max(-15,Math.min(15,o.g*.8))}px,${Math.max(-15,Math.min(15,(o.b-90)*.8))}px)`;lev.style.background=Math.abs(o.b-90)<=12&&Math.abs(o.g)<=10?'#3fd39a':'#ff6a4d'}}
 async function lTick(){if(!LVS.on)return;const v=$('#lv');
  if(v.readyState>=2&&!LVS.busy&&MP&&!LVS.cap){LVS.busy=true;try{await MP.send({image:v})}catch(e){}LVS.busy=false;if(LVS.on&&!LVS.cap)lFrame(mpLast)}
  requestAnimationFrame(lTick)}
@@ -653,16 +655,16 @@ function lFrame(r){const v=$('#lv'),vw=v.videoWidth,vh=v.videoHeight,now=perform
  if(!lm){LVS.rows=[];LVS.cdT=0;lDraw(null,false);lSay('Placez-vous devant le téléphone, corps entier visible');lPanel();return}
  const F=lFeat(lm,vw,vh);LVS.rows=lPost(F);
  const key=[0,11,12,15,16,23,24,27,28];let mv=0;if(LVS.prev)for(const i of key)mv+=Math.hypot(F.P[i].x-LVS.prev[i].x,F.P[i].y-LVS.prev[i].y);LVS.prev=key.reduce((o,i)=>(o[i]={x:F.P[i].x,y:F.P[i].y},o),{});
- mv=mv/key.length/F.bh;LVS.still=mv<.0045?LVS.still+dt:0;
+ mv=mv/key.length/F.bh;LVS.still=mv<.009?LVS.still+dt:Math.max(0,LVS.still-dt*2);
  if(LVS.mode==='post'){const msg=lCheck(F,F.ori);lDraw(F,!msg);lSay(msg?msg:F.ori==='side'?'Profil : ligne d\'aplomb oreille, épaule, hanche, genou, cheville':'Vue de '+(F.ori==='back'?'dos':'face')+' : niveau des épaules et du bassin',msg?'':'info');lPanel();return}
  const view=LVS.order[LVS.step];if(!view){lDraw(F,true);lSay('Les trois photos sont prises. Touchez « Terminer et analyser ».','ok');lPanel();return}
- const msg=lCheck(F,view);
- if(msg){LVS.cdT=0;LVS.cdN=-1;lDraw(F,false);lSay(msg);lPanel();return}
- if(LVS.still<700){LVS.cdT=0;LVS.cdN=-1;lDraw(F,true);lSay('Parfait. Ne bougez plus…','ok');lPanel();return}
- if(!LVS.cdT)LVS.cdT=now;const el=now-LVS.cdT,n=3-Math.floor(el/1000);
- if(n!==LVS.cdN){LVS.cdN=n;if(n>0){beep(660);lSay(String(n),'cd',true)}}
- lDraw(F,true,el/3000);lPanel();
- if(el>=3000){LVS.cdT=0;LVS.cdN=-1;lCapture(view)}}
+ const msg=lCheck(F,view),still=LVS.still>=450;if(!msg&&still)LVS.okT=now;
+ if(LVS.cdT&&now-(LVS.okT||0)>800){LVS.cdT=0;LVS.cdN=-1}
+ if(!LVS.cdT){if(msg){lDraw(F,false);lSay(msg);lPanel();return}if(!still){lDraw(F,true);lSay('Parfait. Ne bougez plus…','ok');lPanel();return}LVS.cdT=now;LVS.cdN=-1}
+ const el=now-LVS.cdT,n=2-Math.floor(el/1000);
+ if(n!==LVS.cdN){LVS.cdN=n;if(n>0){beep(660);lSay(n===2?'Photo dans deux secondes':'Un','cd',true)}}
+ lDraw(F,true,el/2000);lPanel();
+ if(el>=2000){LVS.cdT=0;LVS.cdN=-1;lCapture(view)}}
 async function lCapture(view){LVS.cap=true;const v=$('#lv'),vw=v.videoWidth,vh=v.videoHeight,s=Math.min(1,1000/Math.max(vw,vh)),W=Math.round(vw*s),H=Math.round(vh*s);
  const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d',{willReadFrequently:true}).drawImage(v,0,0,W,H);
  try{while(LVS.busy)await new Promise(r=>setTimeout(r,20));mpLast=null;await MP.send({image:c});const r=mpLast;
@@ -674,10 +676,16 @@ async function lCapture(view){LVS.cap=true;const v=$('#lv'),vw=v.videoWidth,vh=v
   lSay(nx<0?'Terminé ! Touchez « Terminer et analyser ».':'Photo de '+VNL[view]+' prise. Maintenant : '+(LVS.order[nx]==='side'?'tournez-vous de profil, bras le long du corps':LVS.order[nx]==='back'?'tournez le dos au téléphone, bras écartés':'face au téléphone, bras écartés'),'ok',true)}
  catch(e){lSay('Capture ratée, on recommence','',true)}
  LVS.still=0;LVS.cap=false}
-async function lCam(){if(LVS.stream)LVS.stream.getTracks().forEach(t=>t.stop());
- try{LVS.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:LVS.facing,width:{ideal:1080},height:{ideal:1920}},audio:false})}
- catch(e){lSay(window.isSecureContext?'Accès à la caméra refusé : autorisez-le dans les réglages du navigateur.':'La caméra exige une page en https.','',true);return false}
- const v=$('#lv');v.srcObject=LVS.stream;try{await v.play()}catch(e){}return true}
+async function lCam(){if(LVS.stream)LVS.stream.getTracks().forEach(t=>t.stop());LVS.stream=null;
+ const base={width:{ideal:1920},height:{ideal:1440},aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}};
+ const c=LVS.facing==='wide'&&LVS.wideId?{...base,deviceId:{exact:LVS.wideId}}:{...base,facingMode:LVS.facing==='user'?'user':'environment'};
+ try{LVS.stream=await navigator.mediaDevices.getUserMedia({video:c,audio:false})}
+ catch(e){try{LVS.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:LVS.facing==='user'?'user':'environment'},audio:false})}
+  catch(e2){lSay(window.isSecureContext?'Accès à la caméra refusé : autorisez-le dans les réglages du navigateur.':'La caméra exige une page en https.','',true);return false}}
+ try{const tr=LVS.stream.getVideoTracks()[0],cp=tr.getCapabilities&&tr.getCapabilities();if(cp&&cp.zoom)await tr.applyConstraints({advanced:[{zoom:cp.zoom.min}]})}catch(e){}
+ try{const ds=await navigator.mediaDevices.enumerateDevices(),w=ds.find(d=>d.kind==='videoinput'&&/ultra|grand.angle|wide/i.test(d.label)&&!/front|avant|user/i.test(d.label));LVS.wideId=w?w.deviceId:null}catch(e){}
+ $('#lcam').textContent='Caméra : '+({user:'avant',environment:'arrière',wide:'grand angle'}[LVS.facing]);
+ const v=$('#lv');v.srcObject=LVS.stream;try{await v.play()}catch(e){}LVS.prev=null;LVS.mb=null;LVS.useA=null;return true}
 async function lStart(mode){$('#live').hidden=false;document.body.style.overflow='hidden';LVS.mode=mode||'scan';document.querySelectorAll('[data-lm]').forEach(b=>b.classList.toggle('on',b.dataset.lm===LVS.mode));
  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}
  beep(440,.01);try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}
@@ -685,12 +693,12 @@ async function lStart(mode){$('#live').hidden=false;document.body.style.overflow
  readProf();LVS.done={};LVS.step=0;LVS.ema={};LVS.mb=null;LVS.useA=null;lPanel();
  lSay('Chargement du moteur de détection…','info',true);const ok=await loadMP();
  if(!ok){lSay('Moteur de détection indisponible : vérifiez la connexion internet.','',true);return}
- MP.setOptions({modelComplexity:1,enableSegmentation:true,smoothLandmarks:true,smoothSegmentation:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
+ MP.setOptions({modelComplexity:1,enableSegmentation:true,smoothLandmarks:true,smoothSegmentation:true,minDetectionConfidence:.4,minTrackingConfidence:.4});
  if(!await lCam())return;LVS.on=true;lSay('Posez le téléphone vertical à hauteur de hanches, puis reculez de deux à trois mètres.','info',true);requestAnimationFrame(lTick)}
 function lStop(){LVS.on=false;if(LVS.stream)LVS.stream.getTracks().forEach(t=>t.stop());LVS.stream=null;try{LVS.wl&&LVS.wl.release()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
  $('#live').hidden=true;document.body.style.overflow='';if(MP)MP.setOptions({smoothLandmarks:false,smoothSegmentation:false})}
 $('#lclose').addEventListener('click',lStop);
-$('#lcam').addEventListener('click',()=>{LVS.facing=LVS.facing==='user'?'environment':'user';LVS.prev=null;lCam()});
+$('#lcam').addEventListener('click',()=>{LVS.facing=LVS.facing==='user'?'environment':LVS.facing==='environment'&&LVS.wideId?'wide':'user';lCam()});
 $('#lvoice').addEventListener('click',e=>{LVS.voice=!LVS.voice;e.target.textContent='Voix : '+(LVS.voice?'oui':'non');if(!LVS.voice)try{speechSynthesis.cancel()}catch(er){}});
 document.addEventListener('click',e=>{const m=e.target.closest('[data-lm]');if(m){LVS.mode=m.dataset.lm;LVS.cdT=0;document.querySelectorAll('[data-lm]').forEach(b=>b.classList.toggle('on',b===m));LVS.pT=0;lPanel()}
  const st=e.target.closest('[data-ls]');if(st){LVS.step=+st.dataset.ls;LVS.done[LVS.order[LVS.step]]=false;LVS.cdT=0;LVS.pT=0;lPanel()}
